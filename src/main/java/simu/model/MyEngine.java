@@ -11,37 +11,51 @@ import simu.framework.Event;
 import java.util.Random;
 
 public class MyEngine extends Engine {
+	private final SimulationConfig config;
 	private final ArrivalProcess arrivalProcess;
 	private final Random random = new Random();
-	private final double labProbability;
+	private String lastEvent = "Ready";
+	private int activeStage = -1;
 
-	public MyEngine(IControllerMtoV controller) {
-		this(controller, 8.0, 4.0, 6.0, 12.0, 15.0, 1, 1, 1, 2, 0.35);
-	}
-
-	public MyEngine(
-			IControllerMtoV controller,
-			double arrivalMean,
-			double regMean,
-			double triageMean,
-			double labMean,
-			double doctorMean,
-			int regStaff,
-			int nurseStaff,
-			int labStaff,
-			int doctorStaff,
-			double labProbability
-	) {
+	public MyEngine(IControllerMtoV controller, SimulationConfig config) {
 		super(controller);
-		this.labProbability = Math.max(0.0, Math.min(1.0, labProbability));
+		this.config = config;
 
 		servicePoints = new ServicePoint[4];
-		servicePoints[0] = new ServicePoint("Registration", new Normal(regMean, Math.max(0.5, regMean * 0.25)), eventList, EventType.DEP_REGISTRATION, regStaff);
-		servicePoints[1] = new ServicePoint("Triage", new Normal(triageMean, Math.max(0.5, triageMean * 0.25)), eventList, EventType.DEP_TRIAGE, nurseStaff);
-		servicePoints[2] = new ServicePoint("Laboratory", new Normal(labMean, Math.max(0.5, labMean * 0.25)), eventList, EventType.DEP_LAB, labStaff);
-		servicePoints[3] = new ServicePoint("Doctor", new Normal(doctorMean, Math.max(0.5, doctorMean * 0.25)), eventList, EventType.DEP_DOCTOR, doctorStaff);
+		servicePoints[0] = new ServicePoint(
+				"Registration",
+				new Normal(config.getRegMean(), Math.max(0.5, config.getRegMean() * 0.25)),
+				eventList,
+				EventType.DEP_REGISTRATION,
+				config.getRegStaff()
+		);
+		servicePoints[1] = new ServicePoint(
+				"Triage",
+				new Normal(config.getTriageMean(), Math.max(0.5, config.getTriageMean() * 0.25)),
+				eventList,
+				EventType.DEP_TRIAGE,
+				config.getNurseStaff()
+		);
+		servicePoints[2] = new ServicePoint(
+				"Laboratory",
+				new Normal(config.getLabMean(), Math.max(0.5, config.getLabMean() * 0.25)),
+				eventList,
+				EventType.DEP_LAB,
+				config.getLabStaff()
+		);
+		servicePoints[3] = new ServicePoint(
+				"Doctor",
+				new Normal(config.getDoctorMean(), Math.max(0.5, config.getDoctorMean() * 0.25)),
+				eventList,
+				EventType.DEP_DOCTOR,
+				config.getDoctorStaff()
+		);
 
-		arrivalProcess = new ArrivalProcess(new Negexp(Math.max(0.1, arrivalMean)), eventList, EventType.ARRIVAL);
+		arrivalProcess = new ArrivalProcess(
+				new Negexp(Math.max(0.1, config.getArrivalMean())),
+				eventList,
+				EventType.ARRIVAL
+		);
 	}
 
 	@Override
@@ -57,26 +71,34 @@ public class MyEngine extends Engine {
 
 		switch ((EventType) t.getType()) {
 			case ARRIVAL:
-				servicePoints[0].addQueue(new Customer());
+				patient = new Customer();
+				servicePoints[0].addQueue(patient);
 				arrivalProcess.generateNext();
-				controller.visualiseCustomer();
+				lastEvent = "Patient #" + patient.getId() + " arrived at Registration";
+				activeStage = 0;
 				break;
 
 			case DEP_REGISTRATION:
 				patient = servicePoints[0].removeQueue();
 				if (patient != null) {
 					servicePoints[1].addQueue(patient);
+					lastEvent = "Patient #" + patient.getId() + " moved to Triage";
+					activeStage = 1;
 				}
 				break;
 
 			case DEP_TRIAGE:
 				patient = servicePoints[1].removeQueue();
 				if (patient != null) {
-					if (random.nextDouble() < labProbability) {
+					if (random.nextDouble() < config.getLabProbability()) {
 						patient.markLabVisit();
 						servicePoints[2].addQueue(patient);
+						lastEvent = "Patient #" + patient.getId() + " routed to Laboratory (Route B)";
+						activeStage = 2;
 					} else {
 						servicePoints[3].addQueue(patient);
+						lastEvent = "Patient #" + patient.getId() + " routed to Doctor (Route A)";
+						activeStage = 3;
 					}
 				}
 				break;
@@ -85,6 +107,8 @@ public class MyEngine extends Engine {
 				patient = servicePoints[2].removeQueue();
 				if (patient != null) {
 					servicePoints[3].addQueue(patient);
+					lastEvent = "Patient #" + patient.getId() + " moved from Lab to Doctor";
+					activeStage = 3;
 				}
 				break;
 
@@ -92,38 +116,52 @@ public class MyEngine extends Engine {
 				patient = servicePoints[3].removeQueue();
 				if (patient != null) {
 					patient.complete();
+					lastEvent = "Patient #" + patient.getId() + " discharged";
+					activeStage = 4;
 				}
 				break;
 		}
 	}
 
-	public String buildSummaryReport() {
-		double endTime = Clock.getInstance().getTime();
-		StringBuilder sb = new StringBuilder();
-		sb.append(String.format("Simulation ended at: %.2f min%n", endTime));
-		sb.append(String.format("Patients arrived: %d%n", Customer.getArrivedCount()));
-		sb.append(String.format("Patients completed: %d%n", Customer.getCompletedCount()));
-		sb.append(String.format("Laboratory visits: %d%n", Customer.getLabVisitCount()));
-		sb.append(String.format("Average waiting time: %.2f min%n", Customer.getAverageWaitingTime()));
-		sb.append(String.format("Average total time: %.2f min%n%n", Customer.getAverageTotalTime()));
+	@Override
+	protected void tryCEvents() {
+		super.tryCEvents();
+		controller.updateSnapshot(createSnapshot());
+	}
 
-		for (ServicePoint sp : servicePoints) {
-			sb.append(String.format(
-					"%-13s | Staff: %d | Served: %3d | Avg Queue: %5.2f | Max Queue: %2d | Util: %5.1f%%%n",
+	private SimulationSnapshot createSnapshot() {
+		double now = Clock.getInstance().getTime();
+		StationSnapshot[] snapshots = new StationSnapshot[servicePoints.length];
+		for (int i = 0; i < servicePoints.length; i++) {
+			ServicePoint sp = servicePoints[i];
+			snapshots[i] = new StationSnapshot(
 					sp.getName(),
 					sp.getStaffCount(),
+					sp.getBusyCount(),
+					sp.getQueueLength(),
 					sp.getServedCount(),
-					sp.getAverageQueueLength(endTime),
+					sp.getAverageQueueLength(now),
 					sp.getMaxQueueLength(),
-					sp.getUtilization(endTime)
-			));
+					sp.getUtilization(now)
+			);
 		}
-		return sb.toString();
+		return new SimulationSnapshot(
+				config.getScenarioName(),
+				now,
+				config.getSimulationTime(),
+				Customer.getArrivedCount(),
+				Customer.getCompletedCount(),
+				Customer.getLabVisitCount(),
+				Customer.getAverageWaitingTime(),
+				Customer.getAverageTotalTime(),
+				snapshots,
+				lastEvent,
+				activeStage
+		);
 	}
 
 	@Override
 	protected void results() {
-		System.out.println(buildSummaryReport());
-		controller.showEndTime(Clock.getInstance().getTime());
+		controller.showResults(createSnapshot());
 	}
 }
