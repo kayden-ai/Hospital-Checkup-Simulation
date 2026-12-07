@@ -1,8 +1,12 @@
 package controller;
 
-/* interface for the UI */
+import java.io.File;
+
 public interface IControllerVtoM {
-		public void startSimulation();
-		public void increaseSpeed();
-		public void decreaseSpeed();
+	void startSimulation();
+	void stopSimulation();
+	void togglePause();
+	void increaseSpeed();
+	void decreaseSpeed();
+	void exportResults(File file);
 }

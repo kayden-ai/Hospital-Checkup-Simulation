@@ -1,7 +1,8 @@
 package view;
 
-public interface IVisualisation {
-	public void clearDisplay();
-	public void newCustomer();
-}
+import simu.model.SimulationSnapshot;
 
+public interface IVisualisation {
+	void clearDisplay();
+	void render(SimulationSnapshot snapshot);
+}

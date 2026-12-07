@@ -1,7 +1,8 @@
 package controller;
 
-/* interface for the engine */
+import simu.model.SimulationSnapshot;
+
 public interface IControllerMtoV {
-		public void showEndTime(double time);
-		public void visualiseCustomer();
+	void updateSnapshot(SimulationSnapshot snapshot);
+	void showResults(SimulationSnapshot snapshot);
 }

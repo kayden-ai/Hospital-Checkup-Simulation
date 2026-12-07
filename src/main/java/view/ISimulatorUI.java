@@ -1,13 +1,16 @@
 package view;
 
+import simu.model.SimulationConfig;
+import simu.model.SimulationSnapshot;
+
 public interface ISimulatorUI {
-	// The Controller needs input which is passed to the Engine
-	public double getTime();
-	public long getDelay();
-	
-	// Controller gives Engine produced results to the UI
-	public void setEndingTime(double time);
-	
-	// Controller requires
-	public IVisualisation getVisualisation();
+	SimulationConfig getConfig();
+	void updateLiveView(SimulationSnapshot snapshot);
+	void showFinalResults(SimulationSnapshot snapshot);
+	void setSimulationRunning(boolean running);
+	void setPausedState(boolean paused);
+	void updateDelayDisplay(long delay);
+	void showError(String message);
+	void showInfo(String message);
+	IVisualisation getVisualisation();
 }
