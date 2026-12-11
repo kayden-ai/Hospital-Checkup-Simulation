@@ -16,11 +16,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Coordinates communication between the JavaFX view and the background simulation engine,
+ * maintaining run history and handling CSV export.
+ */
 public class Controller implements IControllerVtoM, IControllerMtoV {
 	private IEngine engine;
 	private final ISimulatorUI ui;
 	private final List<SimulationSnapshot> runHistory = new ArrayList<>();
 
+	/**
+	 * Creates a controller bound to the given simulator UI.
+	 *
+	 * @param ui simulator user interface
+	 */
 	public Controller(ISimulatorUI ui) {
 		this.ui = ui;
 	}

@@ -3,6 +3,10 @@ package simu.framework;
 import controller.IControllerMtoV;
 import simu.model.ServicePoint;
 
+/**
+ * Abstract base class executing the three-phase discrete-event simulation loop
+ * (Phase A time advance, Phase B bound events, Phase C conditional events) on a background thread.
+ */
 public abstract class Engine extends Thread implements IEngine {
 	private double simulationTime = 0;
 	private volatile long delay = 0;
@@ -10,10 +14,18 @@ public abstract class Engine extends Thread implements IEngine {
 	private volatile boolean paused = false;
 	private Clock clock;
 
+	/** Shared priority queue of upcoming scheduled events. */
 	protected EventList eventList;
+	/** Array of service points managed by the concrete simulation model. */
 	protected ServicePoint[] servicePoints;
+	/** Controller notified of live progress and final results. */
 	protected IControllerMtoV controller;
 
+	/**
+	 * Constructs the simulation engine with a controller reference.
+	 *
+	 * @param controller model-to-view controller
+	 */
 	public Engine(IControllerMtoV controller) {
 		this.controller = controller;
 		clock = Clock.getInstance();
@@ -52,6 +64,9 @@ public abstract class Engine extends Thread implements IEngine {
 		return paused;
 	}
 
+	/**
+	 * Runs the three-phase simulation loop until the target simulation time is reached or stopped.
+	 */
 	@Override
 	public void run() {
 		initialization();
@@ -91,6 +106,9 @@ public abstract class Engine extends Thread implements IEngine {
 		}
 	}
 
+	/**
+	 * Executes C-phase conditional events by starting service on any station with free staff and waiting patients.
+	 */
 	protected void tryCEvents() {
 		for (ServicePoint p : servicePoints) {
 			if (!p.isReserved() && p.isOnQueue()) {
@@ -120,7 +138,16 @@ public abstract class Engine extends Thread implements IEngine {
 		}
 	}
 
+	/** Initializes model state and schedules initial events before the loop starts. */
 	protected abstract void initialization();
+
+	/**
+	 * Handles a single B-phase event removed from the event list.
+	 *
+	 * @param t event to execute
+	 */
 	protected abstract void runEvent(Event t);
+
+	/** Reports final simulation results after the loop finishes. */
 	protected abstract void results();
 }

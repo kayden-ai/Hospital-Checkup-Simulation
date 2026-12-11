@@ -10,6 +10,10 @@ import simu.framework.Event;
 
 import java.util.Random;
 
+/**
+ * Concrete three-phase simulation engine implementing the four-station hospital
+ * checkup workflow with Route A (direct to Doctor) and Route B (via Laboratory) branching.
+ */
 public class MyEngine extends Engine {
 	private final SimulationConfig config;
 	private final ArrivalProcess arrivalProcess;
@@ -17,6 +21,12 @@ public class MyEngine extends Engine {
 	private String lastEvent = "Ready";
 	private int activeStage = -1;
 
+	/**
+	 * Initializes all four hospital service points and the patient arrival process.
+	 *
+	 * @param controller model-to-view controller receiving live snapshots and final results
+	 * @param config user-configured scenario parameters
+	 */
 	public MyEngine(IControllerMtoV controller, SimulationConfig config) {
 		super(controller);
 		this.config = config;
@@ -58,6 +68,9 @@ public class MyEngine extends Engine {
 		);
 	}
 
+	/**
+	 * Resets the clock and patient counters, then schedules the first arrival event.
+	 */
 	@Override
 	protected void initialization() {
 		Clock.getInstance().setTime(0);
@@ -65,6 +78,11 @@ public class MyEngine extends Engine {
 		arrivalProcess.generateNext();
 	}
 
+	/**
+	 * Executes a B-phase bound event and routes patients between hospital departments.
+	 *
+	 * @param t scheduled event to execute
+	 */
 	@Override
 	protected void runEvent(Event t) {
 		Customer patient;
@@ -123,6 +141,9 @@ public class MyEngine extends Engine {
 		}
 	}
 
+	/**
+	 * Executes C-phase conditional events and sends an updated snapshot to the controller.
+	 */
 	@Override
 	protected void tryCEvents() {
 		super.tryCEvents();
@@ -160,6 +181,9 @@ public class MyEngine extends Engine {
 		);
 	}
 
+	/**
+	 * Sends the final simulation snapshot to the controller after the run completes.
+	 */
 	@Override
 	protected void results() {
 		controller.showResults(createSnapshot());
